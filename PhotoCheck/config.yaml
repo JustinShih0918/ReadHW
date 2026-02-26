@@ -1,0 +1,48 @@
+# ============================================
+# Homework Photo Verification Pipeline Config
+# ============================================
+
+# === Homework Assignment Config ===
+homework_name: "Event_Selfie_HW1"
+event_name: "校園導覽"                     # event name (used in filename matching)
+photo_dir: "photos/"                      # where student photos are stored
+results_dir: "results/"                   # output directory
+
+# === Student Photo Naming ===
+# Pattern: {student_id}_{student_name}_{event_name}.extension
+naming_pattern: "{student_id}_{student_name}_{event_name}"
+supported_extensions: [".jpg", ".jpeg", ".png", ".heic"]
+
+# === Student List ===
+student_list: "student_list.csv"          # CSV with columns: student_id, student_name
+
+# === Detection Settings ===
+# Device: "mps" for Mac M1/M2, "cuda" for NVIDIA GPU, "cpu" for fallback
+# Auto-detect will try mps -> cuda -> cpu if set to "auto"
+device: "auto"
+
+# Models (auto-downloaded on first run via Ultralytics)
+face_model: "yolov8n-face.pt"             # face detection model
+object_model: "yolov8n.pt"                # general object detection (COCO 80 classes)
+
+# Confidence thresholds
+face_confidence: 0.5                      # min confidence for face detection
+object_confidence: 0.4                    # min confidence for object detection
+
+# === Verification Rules ===
+# essential_classes: ALL of these must be detected for a PASS (logical AND)
+#   - "face" is a special keyword handled by the face detection model
+#   - Other values are COCO class names handled by the object detection model
+#     (e.g., "person", "chair", "dining table", "tv", "laptop", "bottle", etc.)
+essential_classes:
+  - "face"
+  - "person"
+
+# target_classes: additional objects to look for (informational only, NOT required)
+# These are logged in the report but do NOT affect pass/fail
+# Add dynamically per event
+target_classes:
+  - "chair"
+  - "dining table"
+  - "tv"
+  - "laptop"

@@ -4,3 +4,10 @@ Reading/HW
 *.csv
 *.json
 *.png
+
+# PhotoCheck
+PhotoCheck/photos/
+PhotoCheck/results/
+*.pt
+__pycache__/
+.venv/
