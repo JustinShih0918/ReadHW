@@ -231,3 +231,34 @@ class PhotoDetector:
             "passed": all(details.values()),
             "details": details
         }
+
+    def check_context_any(self, result: DetectionResult,
+                          context_classes: list) -> dict:
+        """Check whether AT LEAST ONE context class is present (logical OR).
+
+        Used to enforce venue-context requirements: a photo that contains ONLY
+        a face with no recognisable venue objects (screen, other person, etc.)
+        will not pass this check.
+
+        Args:
+            result: The DetectionResult from detect().
+            context_classes: List of class names; at least one must be present.
+                             "face" is treated specially (uses face detection count).
+
+        Returns:
+            dict with:
+                - passed: bool (True if ANY context class found)
+                - details: dict mapping each context class to True/False
+        """
+        details = {}
+
+        for cls in context_classes:
+            if cls.lower() == "face":
+                details["face"] = result.faces_found > 0
+            else:
+                details[cls] = result.objects_found.get(cls, 0) > 0
+
+        return {
+            "passed": any(details.values()),
+            "details": details
+        }

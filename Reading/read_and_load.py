@@ -1,40 +1,31 @@
+"""
+read_and_load.py — Read homework PDFs, grade with GPT, POST to Google Apps Script.
+
+Uses ClassConfig for student list and group mapping.
+Falls back to Apps Script URL from config (instead of hardcoding).
+"""
+
 import os
+import sys
+
 import pdfplumber
-from openai import OpenAI
 import requests
+from openai import OpenAI
 
-# 設定 OpenAI API
+# Add project root to path for shared config
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from class_config import ClassConfig
+
+# ========= Settings =========
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), "..", "class_config.yaml")
+PDF_FOLDER = os.path.join(os.path.dirname(__file__), "HW")
+# ============================
+
+# Initialize OpenAI
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
-APPS_SCRIPT_URL = os.environ.get("APPS_SCRIPT_URL")
-if APPS_SCRIPT_URL is None:
-    # Default value from run.sh
-    APPS_SCRIPT_URL = "https://script.google.com/a/macros/gapp.nthu.edu.tw/s/AKfycbyZqPt6H_NK50tc7p5U9CA0PpEb1Vtf1WGWSMuZc3qqjBxbPLe_C-uGsM0Vu-3jtCH_0Q/exec"
-    print(f"Using default APPS_SCRIPT_URL: {APPS_SCRIPT_URL}")
 
-# 分組對應表（第1組 → one，第2組 → two … 第19組 → nineteen）
-group_map = {
-    1: "one",
-    2: "two",
-    3: "three",
-    4: "four",
-    5: "five",
-    6: "six",
-    7: "seven",
-    8: "eight",
-    9: "nine",
-    10: "ten",
-    11: "eleven",
-    12: "twelve",
-    13: "thirteen",
-    14: "fourteen",
-    15: "fifteen",
-    16: "sixteen",
-    17: "seventeen",
-    18: "eighteen",
-    19: "nineteen"
-}
 
-# 抽取 PDF 文字
+# Extract PDF text
 def extract_text_from_pdf(pdf_path):
     text = ""
     with pdfplumber.open(pdf_path) as pdf:
@@ -43,7 +34,8 @@ def extract_text_from_pdf(pdf_path):
                 text += page.extract_text() + "\n"
     return text
 
-# 改作業（呼叫 OpenAI）
+
+# Grade homework via OpenAI
 def review_homework(text):
     prompt = f"""
     You are a teacher reviewing a student's homework.
@@ -53,7 +45,7 @@ def review_homework(text):
     3. Give a % estimation of AI involvement in the writing.
     4. A brief summary of the student's work.
 
-    The homework is about history point of view. 
+    The homework is about history point of view.
     Students should provide their own opinions and analysis on the war and its impact.
 
     Homework:
@@ -67,33 +59,49 @@ def review_homework(text):
 
     return response.choices[0].message.content
 
-# 主程式
-pdf_folder = "../HW/"  # 學生作業資料夾
 
-for file in os.listdir(pdf_folder):
-    if file.endswith(".pdf"):
-        # 抽取 PDF 內容
-        text = extract_text_from_pdf(os.path.join(pdf_folder, file))
+# Main
+def main():
+    config = ClassConfig.load(CONFIG_PATH)
 
-        # 改作業
-        review = review_homework(text)
+    apps_script_url = (
+        config.google_sheets.apps_script_url
+        or os.environ.get("APPS_SCRIPT_URL", "")
+    )
 
-        # 假設分組資訊可以從檔名判斷（例如 "group1_xxx.pdf"）
-        # 你可以改成從別的地方讀分組
-        try:
-            group_num = int(file.split("_")[0].replace("group", ""))  # e.g. group1_abc.pdf → 1
-        except:
-            group_num = 1  # 預設丟到第一組
+    if not apps_script_url:
+        print("[ERROR] No Apps Script URL configured. "
+              "Set it in class_config.yaml or APPS_SCRIPT_URL env var.")
+        sys.exit(1)
 
-        sheet_name = group_map.get(group_num, "one")
+    print(f"Class: {config.class_info.name}")
+    print(f"Students: {len(config.students)}")
+    print(f"Apps Script URL: {apps_script_url[:60]}...")
+    print()
 
-        # POST 到 Google Sheet
-        payload = {
-            "student_file": file,
-            "group": group_num,
-            "review": review,
-            "sheet": sheet_name
-        }
+    for file in os.listdir(PDF_FOLDER):
+        if file.endswith(".pdf"):
+            text = extract_text_from_pdf(os.path.join(PDF_FOLDER, file))
+            review = review_homework(text)
 
-        r = requests.post(APPS_SCRIPT_URL, json=payload)
-        print(f"{file} → {sheet_name} → {r.text}")
+            # Determine group from filename (e.g., group1_xxx.pdf → 1)
+            try:
+                group_num = int(file.split("_")[0].replace("group", ""))
+            except Exception:
+                group_num = 1
+
+            sheet_name = config.group_name(group_num)
+
+            payload = {
+                "student_file": file,
+                "group": group_num,
+                "review": review,
+                "sheet": sheet_name,
+            }
+
+            r = requests.post(apps_script_url, json=payload)
+            print(f"{file} → {sheet_name} → {r.text}")
+
+
+if __name__ == "__main__":
+    main()

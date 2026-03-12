@@ -17,6 +17,10 @@ from typing import Optional
 import pandas as pd
 import yaml
 
+# Add project root to path for shared config
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from class_config import ClassConfig
+
 from detector import PhotoDetector
 from reporter import generate_csv_report, generate_review_report, generate_summary
 
@@ -28,8 +32,28 @@ def load_config(config_path: str) -> dict:
     return config
 
 
+def load_student_list_from_config(config: dict) -> pd.DataFrame:
+    """Load student list from the shared ClassConfig.
+
+    Falls back to local student_list.csv if class_config_path is not set.
+    """
+    class_config_path = config.get("class_config_path", "")
+    if class_config_path:
+        # Resolve relative to the PhotoCheck config directory
+        abs_path = os.path.join(os.path.dirname(__file__), class_config_path)
+        if os.path.exists(abs_path):
+            cc = ClassConfig.load(abs_path)
+            return cc.students_df
+        else:
+            print(f"[WARN] class_config_path not found: {abs_path}")
+
+    # Fallback: local student_list.csv
+    csv_path = config.get("student_list", "student_list.csv")
+    return load_student_list(csv_path)
+
+
 def load_student_list(csv_path: str) -> pd.DataFrame:
-    """Load student list CSV.
+    """Load student list CSV (fallback).
 
     Expected columns: student_id, student_name
     """
@@ -102,7 +126,8 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
     homework_name = config.get("homework_name", "Unknown")
     photo_dir = config.get("photo_dir", "photos/")
     results_dir = config.get("results_dir", "results/")
-    essential_classes = config.get("essential_classes", ["face", "person"])
+    essential_classes = config.get("essential_classes", ["face"])
+    context_required_any = config.get("context_required_any", [])
     target_classes = config.get("target_classes", [])
 
     print("="*60)
@@ -111,6 +136,7 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
     print(f"  Homework      : {homework_name}")
     print(f"  Photo dir     : {photo_dir}")
     print(f"  Essential     : {essential_classes}")
+    print(f"  Context (any) : {context_required_any}")
     print(f"  Target (info) : {target_classes}")
     print("="*60)
     print()
@@ -121,10 +147,9 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
     annotated_dir = os.path.join(results_dir, "annotated")
     os.makedirs(annotated_dir, exist_ok=True)
 
-    # -- Load student list --
-    student_list_path = config.get("student_list", "student_list.csv")
-    students = load_student_list(student_list_path)
-    print(f"[INFO] Loaded {len(students)} students from {student_list_path}")
+    # -- Load student list from shared config --
+    students = load_student_list_from_config(config)
+    print(f"[INFO] Loaded {len(students)} students")
 
     # -- Initialize detector (skip in dry-run) --
     detector = None
@@ -150,6 +175,8 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
                 "student_name": sname,
                 "status": "MISSING",
                 "essential_check": None,
+                "context_check": None,
+                "missing_elements": ["photo"],
                 "faces_detected": 0,
                 "objects_detected": {},
                 "details": "No photo file found",
@@ -165,6 +192,8 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
                 "student_name": sname,
                 "status": "DRY_RUN",
                 "essential_check": None,
+                "context_check": None,
+                "missing_elements": [],
                 "faces_detected": 0,
                 "objects_detected": {},
                 "details": f"Photo found: {photo_path}",
@@ -188,6 +217,8 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
                 "student_name": sname,
                 "status": "ERROR",
                 "essential_check": None,
+                "context_check": None,
+                "missing_elements": ["error"],
                 "faces_detected": 0,
                 "objects_detected": {},
                 "details": f"Detection error: {detection.error}",
@@ -196,9 +227,16 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
             })
             continue
 
-        # Check essential classes
+        # Check essential classes (ALL must be present)
         essential_result = detector.check_essential(detection, essential_classes)
         status = "PASS" if essential_result["passed"] else "FAIL"
+
+        # Check venue context (AT LEAST ONE must be present)
+        context_result = None
+        if status == "PASS" and context_required_any:
+            context_result = detector.check_context_any(detection, context_required_any)
+            if not context_result["passed"]:
+                status = "FAIL"
 
         # Log target classes (informational)
         target_found = {
@@ -207,17 +245,38 @@ def run_pipeline(config_path: str = "config.yaml", dry_run: bool = False):
 
         marker = "PASS" if status == "PASS" else "FAIL"
         essential_str = ", ".join(f"{k}={'Y' if v else 'N'}" for k, v in essential_result['details'].items())
+        context_str = ""
+        if context_result:
+            context_str = " | context(any): [" + ", ".join(f"{k}={'Y' if v else 'N'}" for k, v in context_result['details'].items()) + "]"
+        elif context_required_any and status == "FAIL":
+            context_str = " | context(any): [skipped — essential failed]"
         target_str = ", ".join(f"{k}={v}" for k, v in target_found.items()) if target_found else "none"
-        print(f"         -> {marker:4s} | faces={detection.faces_found} | essential: [{essential_str}] | targets: [{target_str}]")
+        print(f"         -> {marker:4s} | faces={detection.faces_found} | essential: [{essential_str}]{context_str} | targets: [{target_str}]")
+
+        # Compute missing elements for grouping
+        missing_elements = [
+            k for k, v in essential_result["details"].items() if not v
+        ]
+        if context_result and not context_result["passed"]:
+            missing_elements.append("venue_context")
+
+        # Record combined fail reason
+        fail_reason = ""
+        if not essential_result["passed"]:
+            fail_reason = str(essential_result["details"])
+        elif context_result and not context_result["passed"]:
+            fail_reason = f"face-only selfie: no venue context detected {context_result['details']}"
 
         results.append({
             "student_id": sid,
             "student_name": sname,
             "status": status,
             "essential_check": essential_result["details"],
+            "context_check": context_result["details"] if context_result else None,
+            "missing_elements": missing_elements,
             "faces_detected": detection.faces_found,
             "objects_detected": detection.objects_found,
-            "details": str(essential_result["details"]),
+            "details": fail_reason if fail_reason else str(essential_result["details"]),
             "photo_file": photo_path,
             "annotated_image_path": detection.annotated_image_path or "",
         })

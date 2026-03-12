@@ -14,7 +14,8 @@ naming_pattern: "{student_id}_{student_name}_{event_name}"
 supported_extensions: [".jpg", ".jpeg", ".png", ".heic"]
 
 # === Student List ===
-student_list: "student_list.csv"          # CSV with columns: student_id, student_name
+# Student list is loaded from the shared class config (not a local file).
+class_config_path: "../class_config.yaml"
 
 # === Detection Settings ===
 # Device: "mps" for Mac M1/M2, "cuda" for NVIDIA GPU, "cpu" for fallback
@@ -30,19 +31,41 @@ face_confidence: 0.5                      # min confidence for face detection
 object_confidence: 0.4                    # min confidence for object detection
 
 # === Verification Rules ===
-# essential_classes: ALL of these must be detected for a PASS (logical AND)
-#   - "face" is a special keyword handled by the face detection model
-#   - Other values are COCO class names handled by the object detection model
-#     (e.g., "person", "chair", "dining table", "tv", "laptop", "bottle", etc.)
+#
+# 必要條件 (Required — logical AND, ALL must be detected):
+#   - 自己的自拍的臉 → "face"
+#
+# 可選擇 (Acceptable venue context — logical OR, AT LEAST ONE required):
+#   - 與投影幕自拍        → "tv"    (COCO "tv" maps to screens/monitors/projectors)
+#   - 與講者/其他人合照   → "person"
+#   - 會場舞台/活動區域   → "tv" or "person" (closest COCO proxies)
+#   With-speaker photos: student must annotate own position and speaker's position
+#                        ("這是我") — manual review item
+#
+# 不接受 (Rejected scenarios):
+#   - 與海報自拍         → no reliable COCO class; flagged for manual review
+#   - 只有自己的臉的自拍  → FAIL: face detected but NO context_required_any match
+#   - 坐在座位上對自己自拍 → "chair" dominant with no stage/screen context
+#                           flagged via target_classes for manual review
+
+# essential_classes: ALL must be detected for a PASS (logical AND)
+#   "face" is a special keyword handled by the face detection model
 essential_classes:
   - "face"
+
+# context_required_any: AT LEAST ONE must be detected for a PASS (logical OR)
+# Ensures the photo shows venue context beyond a standalone close-up selfie.
+# A photo with only a face and no matching context object will FAIL.
+#   "tv"     → projection screen, monitor, display board
+#   "person" → speaker, guide, or other attendees in the venue
+context_required_any:
+  - "tv"
   - "person"
 
-# target_classes: additional objects to look for (informational only, NOT required)
-# These are logged in the report but do NOT affect pass/fail
-# Add dynamically per event
+# target_classes: informational only — logged in report, do NOT affect pass/fail
+# Used to surface additional context clues for manual review.
 target_classes:
-  - "chair"
-  - "dining table"
-  - "tv"
-  - "laptop"
+  - "tv"              # projection screen / lecture screen
+  - "person"          # speaker or other attendees
+  - "chair"           # seating context — potential "seated selfie" indicator
+  - "laptop"          # stage equipment / speaker desk
