@@ -1,0 +1,45 @@
+# ============================================
+# Homework Config — 歷史那瞬間作業02
+# ============================================
+
+homework:
+  name: "歷史那瞬間"
+  description: "學生選擇明清以降歷史事件，描述特定一秒的場景"
+  score_range: [1, 5]
+
+# Google Sheets source
+sheet:
+  spreadsheet_name: "Overall-Scoring"
+  worksheet: "歷史那瞬間作業02"
+  start_row: 2              # first student row (row 1 = header)
+  end_row: null              # null = read until empty
+
+# Input columns: question label → column letter
+# Order matters for markdown rendering
+questions:
+  姓名: "A"
+  學號: "B"
+  系級: "C"
+  你選擇的歷史事件: "D"
+  特定的「那一秒」是什麼時候: "E"
+  這個瞬間發生的具體地點: "F"
+  誰在看或參與這個瞬間（鏡頭的主人是誰）: "G"
+  主角的身體感受: "H"
+  畫面的核心焦點: "I"
+  光影與色調: "J"
+  歷史錯誤檢核: "K"
+  為什麼選擇這一秒＆它代表了什麼意義: "L"
+
+# Output columns
+output:
+  score: "N"
+  feedback: "O"
+
+# Model settings
+model:
+  provider: "gemini_cli"
+  model_name: "gemini-2.5-flash"
+
+# Prompt template (optional override — set to a .txt file path for custom prompt)
+# If null, uses the default prompt from prompt_engine.py
+prompt_file: "strict_prompt.md"

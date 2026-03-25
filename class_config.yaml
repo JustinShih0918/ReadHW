@@ -20,7 +20,7 @@ student_list_csv: "students.csv"
 # === Google Sheets Config ===
 google_sheets:
   # Service account JSON key file (for gspread direct access)
-  service_account_file: "credentials.json"
+  service_account_file: "Reading/history-thinking-2026-spring-c3924f159848.json"
   # Spreadsheet name or ID
   spreadsheet_name: "分組與計分"
   # Default worksheet name
