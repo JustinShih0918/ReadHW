@@ -1,0 +1,48 @@
+# ============================================
+# Homework Config — Long-Text Essay Grading
+# ============================================
+# This config drives the LongText/ pipeline.
+# Update per assignment.
+
+homework:
+  name: "長文作業01"
+  description: "學生長文作業（本地 Markdown 檔案）"
+  score_range: [1, 5]
+
+# Google Sheets source (control console)
+sheet:
+  spreadsheet_name: "Overall-Scoring"  # update to your spreadsheet name
+  worksheet: "清史心得一"              # update to your worksheet tab name
+  start_row: 2                          # first student row (row 1 = header)
+  end_row: null                         # null = read until empty
+
+# Local data directory (relative to LongText/)
+# Each subfolder: "studentID (name)/studentID_name.md"
+data_dir: "data"
+
+# Input / control columns
+columns:
+  student_name: "B"   # 姓名
+  student_id:   "A"   # 學號
+  status:       "C"   # 狀態: "待處理" | "已完成" | "錯誤"
+  keywords:     "D"   # 抓取的關鍵字 (populated by Map phase)
+  score:        "E"   # 分數 1-5 (output)
+  feedback:     "F"   # 評語 (output)
+
+# Model settings
+model:
+  provider: "gemini_cli"             # gemini | gemini_cli | openai | ollama
+  model_name: "gemini-2.5-flash"
+
+# Path to grading rubric (system prompt for final grading)
+# Instructor should fill in LongText/grading_rubric.md
+prompt_file: "grading_rubric.md"
+
+# Keyword report output (Reduce phase)
+keyword_report_file: "class_keyword_report.md"
+
+# Status values (can be localized here)
+status_values:
+  pending:   "待處理"
+  completed: "已完成"
+  error:     "錯誤"

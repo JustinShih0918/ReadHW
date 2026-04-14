@@ -11,3 +11,5 @@ PhotoCheck/results/
 *.pt
 __pycache__/
 .venv/
+
+data/

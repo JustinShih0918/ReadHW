@@ -34,6 +34,8 @@ def grade_student(
     provider: str = "openai",
     max_retries: int = 10,
     retry_delay: float = 2.0,
+    score_min: int = 1,
+    score_max: int = 5,
 ) -> GradeResult:
     """Send prompts to LLM and parse the grading result.
 
@@ -107,7 +109,7 @@ def grade_student(
             # Validate score range
             if score is not None:
                 score = int(score)
-                score = max(1, min(5, score))  # clamp to 1-5
+                score = max(score_min, min(score_max, score))  # clamp to configured range
 
             return GradeResult(
                 score=score,
