@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  grading_bot:
+    build: .
+    container_name: hw_grading_bot
+    # Restart automatically if the server reboots
+    restart: unless-stopped
+    volumes:
+      # Map the data folder so you can add new student MD files without rebuilding
+      - ./LongText/data:/app/LongText/data
+      # Map your configs so you can change settings dynamically
+      - ./class_config.yaml:/app/class_config.yaml
+      - ./LongText/hw_config_longtext.yaml:/app/LongText/hw_config_longtext.yaml
+      # Map your service account JSON file (ensure this path matches what's in class_config.yaml)
+      - ./.gemini_sheet_creds.json:/app/.gemini_sheet_creds.json
+    # Pass environment variables (like GEMINI_API_KEY)
+    env_file:
+      - .env
+    
+    # ----------------------------------------------------
+    # MODE 1: Background grading loop
+    # ----------------------------------------------------
+    # Un-comment the line below to have it instantly start grading when the container boots.
+    # command: ["python", "LongText/grade_longtext.py"]
+    
+    # ----------------------------------------------------
+    # MODE 2: Continuous Server Mode (Recommended)
+    # ----------------------------------------------------
+    # This keeps the container alive infinitely in the background.
+    # You can then SSH into your server anytime and trigger a grading run simply by typing:
+    #   docker exec -it hw_grading_bot python LongText/grade_longtext.py
+    command: ["tail", "-f", "/dev/null"]
