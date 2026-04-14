@@ -101,8 +101,10 @@ def read_markdown_text(file_path: str, max_chars: int = 0) -> tuple[str, Optiona
         error_message is None on success.
     """
     try:
-        with open(file_path, "r", encoding="utf-8") as f:
+        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read().strip()
+        # Remove null bytes to prevent embedded null byte errors downstream
+        text = text.replace('\x00', '')
         if max_chars and len(text) > max_chars:
             text = text[:max_chars]
         return text, None

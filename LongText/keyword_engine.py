@@ -79,9 +79,9 @@ def _call_gemini(
             elif provider == "gemini":
                 from google import genai
                 from google.genai import types
-                gemini_key = os.environ.get("GEMINI_API_KEY")
-                if not gemini_key:
-                    return "", "GEMINI_API_KEY not set"
+                gemini_key = os.environ.get("GEMINI_API_KEY", "")
+                if gemini_key == "":
+                    gemini_key = None # Let genai fallback to ADC
                 client = genai.Client(api_key=gemini_key)
                 response = client.models.generate_content(
                     model=model_name,
@@ -185,7 +185,8 @@ def run_map_phase(
 
         # Rate-limit buffer between calls
         if i < total:
-            time.sleep(2)
+            delay = 5.0 if provider == "gemini_cli" else 2.0
+            time.sleep(delay)
 
 
 # ── Reduce Phase ─────────────────────────────────────────────────

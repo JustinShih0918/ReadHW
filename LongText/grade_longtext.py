@@ -71,14 +71,19 @@ def build_grading_prompt(
     with open(prompt_path, "r", encoding="utf-8") as f:
         template = f.read()
 
+    # Calculate word count (excluding spaces/newlines)
+    word_count = len(student.plain_text.replace(" ", "").replace("\n", "")) if student.plain_text else 0
+
     # Fill placeholders
     filled = template.replace("{class_keyword_report}", class_keyword_report or "（無）")
     filled = filled.replace("{student_text}", student.plain_text or "（未提供）")
+    filled = filled.replace("{word_count}", str(word_count))
 
     # The rubric markdown IS the system prompt; user prompt is minimal
     system_prompt = filled
     user_prompt = (
         f"請批改以下學生的作業（{student.name}，學號 {student.student_id}）。\n"
+        f"【系統提示：本篇作業實際字數為 {word_count} 字】\n"
         "請嚴格以 JSON 格式回覆：{\"score\": <0-100>, \"feedback\": \"<中文評語>\"}"
     )
     return system_prompt, user_prompt
