@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   grading_bot:
     build: .
@@ -7,17 +5,11 @@ services:
     # Restart automatically if the server reboots
     restart: unless-stopped
     volumes:
-      # Map the data folder so you can add new student MD files without rebuilding
-      - ./LongText/data:/app/LongText/data
-      # Map your configs so you can change settings dynamically
-      - ./class_config.yaml:/app/class_config.yaml
-      - ./LongText/hw_config_longtext.yaml:/app/LongText/hw_config_longtext.yaml
-      # Map your service account JSON file (ensure this path matches what's in class_config.yaml)
-      - ./.gemini_sheet_creds.json:/app/.gemini_sheet_creds.json
+      # Map the entire project directory so all code changes and generated files (like .md reports) sync instantly
+      - ./:/app
     # Pass environment variables (like GEMINI_API_KEY)
     env_file:
-      - .env
-    
+      - .env 
     # ----------------------------------------------------
     # MODE 1: Background grading loop
     # ----------------------------------------------------
